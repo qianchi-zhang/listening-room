@@ -1,3 +1,4 @@
+import { refreshTooltips } from "./hover.js";
 import { calendarCells } from "./calendar.js";
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
@@ -69,6 +70,7 @@ function image(item, kind, loading = "lazy") {
     : `<div class="placeholder">${kind === "artists" ? "♙" : "♫"}<span>${kind === "artists" ? "暂无艺人照片" : "暂无专辑封面"}</span></div>`;
 }
 function wireImages() {
+  refreshTooltips();
   document.querySelectorAll("img").forEach((i) => {
     i.addEventListener(
       "error",
@@ -109,6 +111,7 @@ function renderBars() {
     )
     .join("");
   $("#legend-prev").hidden = !prev.length;
+  refreshTooltips();
 }
 function rank(kind) {
   const r = current,
@@ -166,7 +169,15 @@ function renderFingerprint() {
     `<p class="fingerprint-legend">Qian03 · 归档统计</p><svg class="radar" viewBox="0 0 440 310" role="img" aria-label="${names.map((n, i) => n + v[i] + "%").join("，")}">${[30, 60, 90, 120].map((n) => `<polygon points="${names.map((_, i) => point(i, n).join(",")).join(" ")}" fill="none" stroke="#45464a" stroke-dasharray="2 4"/>`).join("")}${names.map((_, i) => `<path d="M220 155 L${point(i, 120).join(" ")}" stroke="#333"/>`).join("")}<polygon points="${v.map((n, i) => point(i, n * 1.2).join(",")).join(" ")}" fill="#c490ff35" stroke="#c490ff" stroke-width="2"/>${names
       .map((n, i) => {
         const [x, y] = point(i, 145);
-        return `<text x="${x}" y="${y}" font-size="12" text-anchor="middle">${n}<tspan x="${x}" dy="17" fill="#c490ff">${v[i]}%</tspan></text>`;
+        const [px, py] = point(i, v[i] * 1.2);
+        const explanation = [
+          "有播放的天数占比",
+          "归档内首次出现的艺术家占比",
+          "不同歌曲数占总播放次数",
+          "前五位艺术家的播放次数占比",
+          "重复歌曲的播放次数占比",
+        ][i];
+        return `<circle class="radar-point" cx="${px}" cy="${py}" r="4" fill="#c490ff"><title>${n} ${v[i]}%：${explanation}</title></circle><text x="${x}" y="${y}" font-size="12" text-anchor="middle"><title>${n} ${v[i]}%：${explanation}</title>${n}<tspan x="${x}" dy="17" fill="#c490ff">${v[i]}%</tspan></text>`;
       })
       .join(
         "",
@@ -199,7 +210,9 @@ function renderTags() {
       return [top, y];
     });
   });
-  const x = (i) => 40 + (i * 1020) / Math.max(1, periods.length - 1);
+  // A single available period still needs a visible, hoverable area.
+  if (bounds.length === 1) bounds.push(bounds[0]);
+  const x = (i) => 40 + (i * 1020) / Math.max(1, bounds.length - 1);
   const smooth = (pts) =>
     pts
       .map((p, i) =>
@@ -217,7 +230,7 @@ function renderTags() {
       })
       .join(
         "",
-      )}${periods.map((p, i) => `<text x="${x(i)}" y="265" font-size="12" text-anchor="middle">${p.end.slice(5)}</text>`).join("")}</svg><div class="tag-legend">${names.map((n, i) => `<span><i style="background:${palette[i]}"></i>${esc(n)}</span>`).join("")}</div><p class="note">Apple 曲目分类，非 Last.fm 社区标签。本期已匹配 ${r.metadataCount || 0}/${r.total} 条播放。</p>`;
+      )}${periods.map((p, i) => `<text x="${periods.length === 1 ? 550 : x(i)}" y="265" font-size="12" text-anchor="middle">${p.end.slice(5)}</text>`).join("")}</svg><div class="tag-legend">${names.map((n, i) => `<span><i style="background:${palette[i]}"></i>${esc(n)}</span>`).join("")}</div><p class="note">Apple 曲目分类，非 Last.fm 社区标签。本期已匹配 ${r.metadataCount || 0}/${r.total} 条播放。</p>`;
 }
 function renderDecades() {
   const r = current,
@@ -228,7 +241,7 @@ function renderDecades() {
   ]
     .map((d) => {
       const n = ds.find((x) => x.decade === d)?.count || 0;
-      return `<div class="decade"><span>${d === 1950 ? "1960 年以前" : d + " 年代"}</span><div><i style="width:${(n / max) * 90}%"><b>${n}</b></i></div></div>`;
+      return `<div class="decade" title="${d === 1950 ? "1960 年以前" : d + " 年代"}：${n} 次播放"><span>${d === 1950 ? "1960 年以前" : d + " 年代"}</span><div><i style="width:${(n / max) * 90}%"><b>${n}</b></i></div></div>`;
     })
     .join(
       "",
@@ -275,6 +288,7 @@ function renderCalendar() {
     `${year} 年 · 本期日期高亮 · 白色为全年最高 · 首个归档日 ${start} 可能不完整`;
   $("#calendar-year").value = String(year);
   $("#day-detail").textContent = "点击日期，查看当天的播放次数。";
+  refreshTooltips();
 }
 function showDay(date) {
   const d = data.calendar.find((x) => x.date === date);

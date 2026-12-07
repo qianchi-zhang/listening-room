@@ -452,8 +452,8 @@ select {
   inset: 0;
   background: linear-gradient(180deg, transparent 25%, #0003 50%, #000e);
 }
-.feature:hover img {
-  filter: brightness(1.08);
+.feature > img {
+  transition: transform 0.3s ease-in-out;
 }
 .feature-copy {
   position: absolute;
@@ -1406,5 +1406,112 @@ dialog::backdrop {
   .two-col,
   .facts-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Reference: report-2025.pretty.css lines 3/29, 51, 101, 658, 859, 1315/1354. */
+.chart-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 7px 12px;
+  background: #000;
+  color: #fff;
+  border-radius: 2px;
+  box-shadow: 0 6px 10px #0004;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+  white-space: pre-line;
+  pointer-events: none;
+}
+.chart-tooltip--pink {
+  color: var(--pink);
+}
+[data-tooltip] {
+  cursor: default;
+}
+.heat-cell[data-tooltip] {
+  cursor: pointer;
+}
+.tags-chart path {
+  transition: opacity 50ms;
+  cursor: pointer;
+}
+.tags-chart:has(path.tooltip-active) path:not(.tooltip-active) {
+  opacity: 0.2;
+}
+.radar-point {
+  stroke: #c490ff33;
+  stroke-width: 14px;
+  paint-order: stroke;
+  transition: stroke-width 50ms;
+}
+.radar-point.tooltip-active {
+  stroke: #c490ff55;
+  stroke-width: 20px;
+}
+.ratio-content circle.tooltip-active,
+.clock-content path.tooltip-active {
+  filter: brightness(1.18);
+}
+.decade.tooltip-active i {
+  background: #80bbff;
+}
+.rank li button:focus-visible .name,
+.discovery-item:focus-visible b {
+  text-decoration: underline;
+}
+.feature:focus-visible > img {
+  transform: scale(1.1);
+}
+.report-tabs button:focus-visible:after {
+  position: absolute;
+  content: "";
+  bottom: 15px;
+  left: calc(50% - 12px);
+  width: 24px;
+  height: 4px;
+  border-radius: 4px;
+  background: #fff;
+}
+@media (hover: hover) {
+  .feature:hover > img {
+    transform: scale(1.1);
+  }
+  .discovery-item:hover b {
+    text-decoration: underline;
+  }
+  .report-tabs button:hover:after {
+    position: absolute;
+    content: "";
+    bottom: 15px;
+    left: calc(50% - 12px);
+    width: 24px;
+    height: 4px;
+    border-radius: 4px;
+    background: #fff;
+  }
+  .outline:hover {
+    background: #ffeaeb;
+    border-color: #ffeaeb;
+    color: #000;
+  }
+  .picker button:enabled:hover {
+    color: #ffeaeb;
+  }
+  .dialog-close:hover {
+    background: #000;
+  }
+  .info:hover {
+    color: #fff;
+    border-color: #fff;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feature:hover > img,
+  .feature:focus-visible > img {
+    transform: none;
   }
 }
