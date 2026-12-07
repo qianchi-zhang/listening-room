@@ -127,8 +127,7 @@ svg title {
   background:
     linear-gradient(90deg, #000 0%, #0007 50%, #000 100%),
     linear-gradient(0deg, #000, transparent),
-    url("https://lastfm-img.freetls.fastly.net/i/u/ar0/8b987ba31bbd6b0e63932bd1b1436eb7.jpg")
-      center 38% / cover;
+    var(--profile-artwork, none) center 38% / cover;
 }
 .identity {
   display: flex;

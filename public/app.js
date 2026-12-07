@@ -390,6 +390,12 @@ function render() {
   calendarYear = String(r.year || r.start.slice(0, 4));
   renderCalendar();
   $("#community-total").textContent = r.total;
+  const bestArtist = r.artists[0];
+  const portrait = imageUrl(bestArtist, "artists");
+  $(".profile").style.setProperty(
+    "--profile-artwork",
+    url(portrait) ? `url(${JSON.stringify(portrait)})` : "none",
+  );
   const first = r.tracks[0];
   $("#profile-track").innerHTML = first
     ? `${image(first, "tracks", "eager")}<p><small>本期最佳单曲</small><b>${esc(first.name)}</b><span>${esc(first.artist)}</span></p>`
