@@ -138,13 +138,15 @@ function renderRatio() {
   $("#ratio").innerHTML =
     `<svg viewBox="0 0 260 260" role="img" aria-label="不同歌曲、专辑和艺术家数占总播放数的比例">${kinds
       .map((k, i) => {
-        const radius = 112 - i * 30,
+        const radius = [106.78125, 80.75, 54.1875][i],
+          width = [24.4375, 21.25, 25.5][i],
+          color = [colors.tracks, "#61d4b6", colors.artists][i],
           c = 2 * Math.PI * radius;
-        return `<circle cx="130" cy="130" r="${radius}" fill="none" stroke="#26272b" stroke-width="24"/><circle cx="130" cy="130" r="${radius}" fill="none" stroke="${colors[k]}" stroke-width="24" stroke-dasharray="${c * Math.min(1, r.counts[k] / Math.max(1, r.total))} ${c}" transform="rotate(-90 130 130)"><title>${labels[k]} ${r.counts[k]} / ${r.total} 次播放</title></circle>`;
+        return `<circle cx="130" cy="130" r="${radius}" fill="none" stroke="#1a1b1e" stroke-width="${width}"/>${r.counts[k] ? `<circle cx="130" cy="130" r="${radius}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, r.counts[k] / Math.max(1, r.total))} ${c}" transform="rotate(-90 130 130)"><title>${labels[k]} ${r.counts[k]} / ${r.total} 次播放</title></circle>` : ""}<image href="./assets/icons/${["track", "album", "artist"][i]}.svg" x="124" y="${124 - radius}" width="12" height="12" aria-hidden="true" pointer-events="none"/>`;
       })
       .join(
         "",
-      )}</svg><div class="ratio-values">${kinds.map((k) => `<p style="color:${colors[k]}">${labels[k]}<strong>${r.counts[k]}</strong><small>${r.comparison ? "对比 " + r.comparison.counts[k] + "（上一期）" : "无完整上一期数据"}</small></p>`).join("")}</div>`;
+      )}</svg><div class="ratio-values">${kinds.map((k) => `<p>${labels[k]}<strong>${r.counts[k]}</strong><small>${r.comparison ? "对比 " + r.comparison.counts[k] + "（上一期）" : "无完整上一期数据"}</small></p>`).join("")}</div>`;
 }
 function fingerprintValues(r) {
   return [
@@ -189,11 +191,14 @@ function renderTags() {
       .filter((x) => x.type === r.type && x.start <= r.start)
       .slice(0, 6)
       .reverse(),
-    names = [
-      ...new Set(
-        periods.flatMap((x) => (x.genres || []).slice(0, 5).map((g) => g.name)),
-      ),
-    ].slice(0, 8);
+    totals = new Map();
+  for (const p of periods)
+    for (const g of p.genres || [])
+      totals.set(g.name, (totals.get(g.name) || 0) + g.count);
+  const names = [...totals]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([name]) => name);
   if (!names.length) {
     $("#tags").innerHTML = '<div class="empty">尚无可匹配的歌曲分类</div>';
     return;
@@ -213,24 +218,28 @@ function renderTags() {
   // A single available period still needs a visible, hoverable area.
   if (bounds.length === 1) bounds.push(bounds[0]);
   const x = (i) => 40 + (i * 1020) / Math.max(1, bounds.length - 1);
-  const smooth = (pts) =>
-    pts
-      .map((p, i) =>
-        i
-          ? `C ${(pts[i - 1][0] + p[0]) / 2} ${pts[i - 1][1]}, ${(pts[i - 1][0] + p[0]) / 2} ${p[1]}, ${p[0]} ${p[1]}`
-          : `M ${p[0]} ${p[1]}`,
-      )
-      .join(" ");
+  const line = (pts) =>
+    pts.map((p, i) => `${i ? "L" : "M"} ${p.join(" ")}`).join(" ");
+  const bandLabels = names
+    .map((name, j) => {
+      const positions = bounds.map((b, i) => ({ i, size: b[j][1] - b[j][0] }));
+      const best = positions.sort((a, b) => b.size - a.size)[0];
+      if (best.size < 18) return "";
+      const tx = Math.max(110, Math.min(990, x(best.i)));
+      const ty = (bounds[best.i][j][0] + bounds[best.i][j][1]) / 2;
+      return `<text class="tag-band-label" x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="middle">${esc(name)}</text>`;
+    })
+    .join("");
   $("#tags").innerHTML =
     `<svg class="tags-chart" viewBox="0 0 1100 280" preserveAspectRatio="none" role="img" aria-label="最近 ${periods.length} 期 Apple 分类趋势">${names
       .map((n, j) => {
         const top = bounds.map((b, i) => [x(i), b[j][0]]),
           bottom = bounds.map((b, i) => [x(i), b[j][1]]).reverse();
-        return `<path d="${smooth(top)} L${bottom[0].join(" ")} ${smooth(bottom).replace(/^M [\d.]+ [\d.]+/, "")} Z" fill="${palette[j]}" stroke="#0006"><title>${esc(n)}：${periods.map((p, i) => p.start + " " + columns[i][j] + "次").join("；")}</title></path>`;
+        return `<path d="${line([...top, ...bottom])} Z" fill="${palette[j]}" stroke="#0006"><title>${esc(n)}：${periods.map((p, i) => p.start + " " + columns[i][j] + "次").join("；")}</title></path>`;
       })
       .join(
         "",
-      )}${periods.map((p, i) => `<text x="${periods.length === 1 ? 550 : x(i)}" y="265" font-size="12" text-anchor="middle">${p.end.slice(5)}</text>`).join("")}</svg><div class="tag-legend">${names.map((n, i) => `<span><i style="background:${palette[i]}"></i>${esc(n)}</span>`).join("")}</div><p class="note">Apple 曲目分类，非 Last.fm 社区标签。本期已匹配 ${r.metadataCount || 0}/${r.total} 条播放。</p>`;
+      )}${bandLabels}${periods.map((p, i) => `<text x="${periods.length === 1 ? 550 : x(i)}" y="265" font-size="12" text-anchor="middle">${p.end.slice(5)}</text>`).join("")}</svg><div class="tag-legend">${names.map((n, i) => `<span><i style="background:${palette[i]}"></i>${esc(n)}</span>`).join("")}</div><p class="note">Apple 曲目分类，非 Last.fm 社区标签。本期已匹配 ${r.metadataCount || 0}/${r.total} 条播放。</p>`;
 }
 function renderDecades() {
   const r = current,
