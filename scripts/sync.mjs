@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import os from "node:os";
-import { buildReports } from "./report.mjs";
+import { aggregate, dateKey, midnight, DAY, buildReports } from "./report.mjs";
 // Read-only Cloudflare KV access. Credentials are never included in the output.
 const credentialPath =
   process.env.ASCROBBLE_CREDENTIALS ||
@@ -26,7 +26,42 @@ const manifest = await read("manifest:v1");
 const rows = [];
 for (const month of Object.keys(manifest.months).sort())
   rows.push(...(await read("plays:" + month)));
-const reports = buildReports(rows);
+const metadataPath = ".private/apple-metadata.json";
+let metadata = {};
+try {
+  metadata = JSON.parse(await fs.readFile(metadataPath, "utf8"));
+} catch {}
+const missing = [
+  ...new Set(
+    rows.map((r) => r.catalog_id || r.track_id).filter((x) => /^\d+$/.test(x)),
+  ),
+].filter((id) => !metadata[id]);
+if (!process.env.SKIP_ARTWORK)
+  for (let i = 0; i < missing.length; i += 40) {
+    try {
+      const response = await fetch(
+        `https://itunes.apple.com/lookup?id=${missing.slice(i, i + 40).join(",")}&country=cn`,
+        { signal: AbortSignal.timeout(15000) },
+      );
+      if (response.ok)
+        for (const item of (await response.json()).results || [])
+          if (item.trackId)
+            metadata[item.trackId] = {
+              genre: item.primaryGenreName,
+              releaseDate: item.releaseDate,
+              durationMs: item.trackTimeMillis,
+              url: item.artworkUrl100?.replace("100x100bb", "600x600bb"),
+              link: item.collectionViewUrl || item.trackViewUrl,
+            };
+    } catch {
+      console.log(
+        "Apple metadata batch unavailable; retaining existing metadata.",
+      );
+    }
+    await new Promise((r) => setTimeout(r, 3100));
+  }
+await fs.writeFile(metadataPath, JSON.stringify(metadata));
+const reports = buildReports(rows, Date.now(), metadata);
 const artwork = {};
 // Reuse already resolved Apple artwork. Do not infer artist portraits from album covers.
 try {
@@ -36,6 +71,10 @@ try {
       {},
   );
 } catch {}
+Object.assign(
+  artwork,
+  Object.fromEntries(Object.entries(metadata).filter(([, m]) => m.url)),
+);
 const ids = [
   ...new Set(
     reports
@@ -75,6 +114,11 @@ const data = {
   earliest: timestamps[0],
   latest: timestamps.at(-1),
   reports,
+  calendar: aggregate(
+    rows,
+    midnight(dateKey(Date.parse(timestamps[0]))),
+    midnight(dateKey(Date.now())) + DAY,
+  ).daily,
   artwork,
 };
 await fs.writeFile("public/data/report.json", JSON.stringify(data));

@@ -2,11 +2,32 @@ export const DAY = 86400000,
   OFFSET = 8 * 3600000;
 export const dateKey = (t) => new Date(t + OFFSET).toISOString().slice(0, 10);
 export const midnight = (s) => Date.parse(s + "T00:00:00+08:00");
-export function aggregate(rows, start, end) {
+export function aggregate(rows, start, end, metadata = {}) {
   const valid = rows.filter((r) => {
     const t = Date.parse(r.timestamp_iso);
     return t >= start && t < end;
   });
+  const before = rows.filter((r) => Date.parse(r.timestamp_iso) < start);
+  const seen = Object.fromEntries(
+    ["artists", "albums", "tracks"].map((k) => [
+      k,
+      new Set(
+        before.map((r) =>
+          JSON.stringify(
+            k === "artists"
+              ? [r.artist, ""]
+              : [k === "albums" ? r.album : r.track, r.artist],
+          ),
+        ),
+      ),
+    ]),
+  );
+  const genres = new Map(),
+    decades = new Map();
+  let metadataCount = 0,
+    durationMs = 0,
+    durationCount = 0;
+  const dailySets = new Map();
   const maps = { artists: new Map(), albums: new Map(), tracks: new Map() };
   const daily = [],
     hours = Array(24).fill(0);
@@ -16,6 +37,28 @@ export function aggregate(rows, start, end) {
   for (const r of valid) {
     const t = Date.parse(r.timestamp_iso);
     days.get(dateKey(t)).count++;
+    const daySets = dailySets.get(dateKey(t)) || {
+      artists: new Set(),
+      albums: new Set(),
+      tracks: new Set(),
+    };
+    dailySets.set(dateKey(t), daySets);
+    const meta = metadata[r.catalog_id || r.track_id];
+    if (meta?.genre) {
+      metadataCount++;
+      genres.set(meta.genre, (genres.get(meta.genre) || 0) + 1);
+    }
+    if (meta?.releaseDate) {
+      const year = Number(meta.releaseDate.slice(0, 4));
+      if (year > 0) {
+        const decade = year < 1960 ? 1950 : Math.floor(year / 10) * 10;
+        decades.set(decade, (decades.get(decade) || 0) + 1);
+      }
+    }
+    if (meta?.durationMs > 0) {
+      durationMs += meta.durationMs;
+      durationCount++;
+    }
     hours[new Date(t + OFFSET).getUTCHours()]++;
     for (const [type, name, artist] of [
       ["artists", r.artist, ""],
@@ -24,10 +67,12 @@ export function aggregate(rows, start, end) {
     ]) {
       if (!name) continue;
       const key = JSON.stringify([name, artist]);
+      daySets[type].add(key);
       const item = maps[type].get(key) || {
         name,
         artist,
         count: 0,
+        isNew: !seen[type].has(key),
         appleId: r.catalog_id || r.track_id || null,
       };
       item.count++;
@@ -44,7 +89,32 @@ export function aggregate(rows, start, end) {
   );
   return {
     total: valid.length,
-    daily,
+    daily: daily.map((d) => ({
+      ...d,
+      counts: Object.fromEntries(
+        Object.entries(
+          dailySets.get(d.date) || { artists: [], albums: [], tracks: [] },
+        ).map(([k, v]) => [k, v.size || 0]),
+      ),
+    })),
+    discovery: Object.fromEntries(
+      Object.entries(ranks).map(([k, v]) => [
+        k,
+        {
+          count: v.filter((i) => i.isNew).length,
+          top: v.find((i) => i.isNew) || null,
+        },
+      ]),
+    ),
+    genres: [...genres]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count),
+    decades: [...decades]
+      .map(([decade, count]) => ({ decade, count }))
+      .sort((a, b) => a.decade - b.decade),
+    metadataCount,
+    durationMs,
+    durationCount,
     hours,
     counts: Object.fromEntries(
       Object.entries(maps).map(([k, v]) => [k, v.size]),
@@ -54,7 +124,7 @@ export function aggregate(rows, start, end) {
     ),
   };
 }
-export function buildReports(rows, now = Date.now()) {
+export function buildReports(rows, now = Date.now(), metadata = {}) {
   const sorted = rows
     .filter((r) => Number.isFinite(Date.parse(r.timestamp_iso)))
     .sort((a, b) => Date.parse(a.timestamp_iso) - Date.parse(b.timestamp_iso));
@@ -118,7 +188,7 @@ export function buildReports(rows, now = Date.now()) {
             ) - OFFSET;
     const comparison =
       range.complete && previousStart >= coverageStart
-        ? aggregate(sorted, previousStart, range.start)
+        ? aggregate(sorted, previousStart, range.start, metadata)
         : null;
     return {
       ...range,
@@ -128,7 +198,7 @@ export function buildReports(rows, now = Date.now()) {
         (range.type === "year" ? range.year : dateKey(range.start)),
       start: dateKey(range.start),
       end: dateKey(range.end - DAY),
-      ...aggregate(sorted, range.start, Math.min(range.end, now + 1)),
+      ...aggregate(sorted, range.start, Math.min(range.end, now + 1), metadata),
       comparison,
     };
   });
