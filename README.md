@@ -1,5 +1,7 @@
 # Listening Room
 
+在线网页：https://qianchi-zhang.github.io/listening-room/
+
 Qian03 的个人听歌周报 / 月报 / 年报，参考 Last.fm Listening Report 的视觉结构，使用自己的 Cloudflare aScrobble 播放账本。纯静态网页，无前端依赖，不调用 Last.fm API。
 
 ## 本地预览
