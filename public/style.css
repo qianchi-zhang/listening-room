@@ -122,7 +122,7 @@ svg title {
   border-radius: 50%;
 }
 .profile {
-  height: 88px;
+  height: 110px;
   position: relative;
 }
 
@@ -130,7 +130,7 @@ svg title {
   display: flex;
   align-items: center;
   gap: 15px;
-  padding: 18px 10px 0;
+  padding: 40px 10px 0;
 }
 .avatar {
   width: 54px;
@@ -169,7 +169,7 @@ svg title {
 .profile-track {
   position: absolute;
   right: 0;
-  top: 10px;
+  top: 32px;
   display: flex;
   flex-direction: row-reverse;
   gap: 15px;
