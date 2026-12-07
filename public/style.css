@@ -122,18 +122,17 @@ svg title {
   border-radius: 50%;
 }
 .profile {
-  height: 126px;
+  height: 200px;
   position: relative;
   background:
-    linear-gradient(90deg, #000 0%, #0007 50%, #000 100%),
-    linear-gradient(0deg, #000, transparent),
-    var(--profile-artwork, none) center 38% / cover;
+    linear-gradient(0deg, #000 0%, transparent 24%),
+    var(--profile-artwork, none) center / contain no-repeat;
 }
 .identity {
   display: flex;
   align-items: center;
   gap: 15px;
-  padding: 40px 10px 0;
+  padding: 73px 10px 0;
 }
 .avatar {
   width: 54px;
@@ -172,7 +171,7 @@ svg title {
 .profile-track {
   position: absolute;
   right: 0;
-  top: 28px;
+  top: 65px;
   display: flex;
   flex-direction: row-reverse;
   gap: 15px;
@@ -1102,9 +1101,11 @@ dialog::backdrop {
     display: none;
   }
   .profile {
-    height: 132px;
+    height: 180px;
     margin: 0;
-    background-position: center;
+    background-position:
+      center,
+      75% center;
   }
   .identity {
     padding: 12px 16px 0;
