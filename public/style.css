@@ -122,19 +122,15 @@ svg title {
   border-radius: 50%;
 }
 .profile {
-  height: 126px;
+  height: 88px;
   position: relative;
-  background:
-    linear-gradient(90deg, #000 0%, #0007 50%, #000 100%),
-    linear-gradient(0deg, #000, transparent),
-    url("https://lastfm-img.freetls.fastly.net/i/u/ar0/8b987ba31bbd6b0e63932bd1b1436eb7.jpg")
-      center 38% / cover;
 }
+
 .identity {
   display: flex;
   align-items: center;
   gap: 15px;
-  padding: 40px 10px 0;
+  padding: 18px 10px 0;
 }
 .avatar {
   width: 54px;
@@ -173,7 +169,7 @@ svg title {
 .profile-track {
   position: absolute;
   right: 0;
-  top: 28px;
+  top: 10px;
   display: flex;
   flex-direction: row-reverse;
   gap: 15px;
@@ -197,7 +193,7 @@ svg title {
   font-size: 16px;
 }
 .report-tabs {
-  height: 77px;
+  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -212,7 +208,7 @@ svg title {
 .report-tabs [aria-pressed="true"]:after {
   position: absolute;
   content: "";
-  bottom: 15px;
+  bottom: 6px;
   left: calc(50% - 12px);
   width: 24px;
   height: 4px;
@@ -1103,13 +1099,12 @@ dialog::backdrop {
     display: none;
   }
   .profile {
-    height: 132px;
+    height: 78px;
     margin: 0;
-    background-position: center;
   }
   .identity {
     padding: 12px 16px 0;
-    display: block;
+    display: flex;
   }
   .identity .avatar {
     width: 54px;
@@ -1118,7 +1113,7 @@ dialog::backdrop {
   .identity h1 {
     font-size: 24px;
     line-height: 38px;
-    margin-top: 6px;
+    margin-top: 0;
   }
   .profile-track {
     display: none;
@@ -1137,7 +1132,7 @@ dialog::backdrop {
     height: 38px;
   }
   .report-tabs {
-    height: 66px;
+    height: 48px;
     margin: 0;
     gap: 34px;
   }
@@ -1145,7 +1140,7 @@ dialog::backdrop {
     font-size: 16px;
   }
   .report-tabs [aria-pressed="true"]:after {
-    bottom: 10px;
+    bottom: 6px;
   }
   .date-strip {
     height: auto;
@@ -1453,7 +1448,7 @@ dialog::backdrop {
 .report-tabs button:focus-visible:after {
   position: absolute;
   content: "";
-  bottom: 15px;
+  bottom: 6px;
   left: calc(50% - 12px);
   width: 24px;
   height: 4px;
