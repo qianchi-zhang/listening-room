@@ -205,7 +205,7 @@ svg title {
   position: relative;
   font-weight: 700;
 }
-.report-tabs [aria-pressed="true"]:after {
+.report-tabs button:after {
   position: absolute;
   content: "";
   bottom: 6px;
@@ -214,6 +214,11 @@ svg title {
   height: 4px;
   border-radius: 4px;
   background: #fff;
+  opacity: 0;
+}
+.report-tabs [aria-pressed="true"]:after,
+.report-tabs button:focus-visible:after {
+  opacity: 1;
 }
 .date-strip {
   background: var(--panel);
@@ -1139,9 +1144,6 @@ dialog::backdrop {
   .report-tabs button {
     font-size: 16px;
   }
-  .report-tabs [aria-pressed="true"]:after {
-    bottom: 6px;
-  }
   .date-strip {
     height: auto;
     min-height: 70px;
@@ -1445,16 +1447,6 @@ dialog::backdrop {
 .feature:focus-visible > img {
   transform: scale(1.1);
 }
-.report-tabs button:focus-visible:after {
-  position: absolute;
-  content: "";
-  bottom: 6px;
-  left: calc(50% - 12px);
-  width: 24px;
-  height: 4px;
-  border-radius: 4px;
-  background: #fff;
-}
 @media (hover: hover) {
   .feature:hover > img {
     transform: scale(1.1);
@@ -1463,14 +1455,7 @@ dialog::backdrop {
     text-decoration: underline;
   }
   .report-tabs button:hover:after {
-    position: absolute;
-    content: "";
-    bottom: 15px;
-    left: calc(50% - 12px);
-    width: 24px;
-    height: 4px;
-    border-radius: 4px;
-    background: #fff;
+    opacity: 1;
   }
   .outline:hover {
     background: #ffeaeb;
