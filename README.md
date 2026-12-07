@@ -1,0 +1,48 @@
+# Listening Room
+
+Qian03 的个人听歌周报 / 月报 / 年报，参考 Last.fm Listening Report 的视觉结构，使用自己的 Cloudflare aScrobble 播放账本。纯静态网页，无前端依赖，不调用 Last.fm API。
+
+## 本地预览
+
+需要 Node.js 22+ 和 Python 3。
+
+```sh
+npm test
+npm start
+```
+
+打开 http://127.0.0.1:4186 。
+
+## 更新真实数据
+
+```sh
+npm run sync
+```
+
+同步脚本从本机 aScrobble 的已登录凭据读取独立 Cloudflare KV 长期档案，仅执行读取。归档资源标识保存在被 Git 忽略的 `.private/archive.json`。可通过 `ASCROBBLE_CREDENTIALS` 和 `CF_ARCHIVE_NAMESPACE` 覆盖本地配置。凭据过期时先在 aScrobble 中刷新 Cloudflare 登录。脚本只输出聚合统计和公开音乐元数据，不导出凭据、原始账本、后台地址、账号资源标识或错误日志。
+
+封面按 Apple 曲目 ID 查询 iTunes Lookup，复用已缓存结果，每次最多补充 45 个，间隔 3.1 秒。查询失败时前端使用占位图。艺人使用文字标识，无假冒的艺人照片。封面权利归相应权利人。
+
+更新后提交 `public/data/report.json` 并推送 main，GitHub Actions 会测试并部署 `public/`。仓库 Settings → Pages 的 Source 需为 GitHub Actions。当前没有定时云端同步；网页明确显示快照时间，刷新不会读取后台。切勿将 Cloudflare 管理 OAuth、Apple token 或 Last.fm secret 添加到前端。
+
+## 统计口径与限制
+
+- 使用 Asia/Taipei（UTC+8），周五至周四，与 Last.fm 原网页的用户时区不一定相同。
+- 当前账本滚动保留最近 1,000 条，最早一天可能截断；完整报告仅从随后完整日期开始生成。当前周/月标记为进行中。
+- 只在上期也完整覆盖、当前周期已结束时比较；不将缺失数据当作零。
+- 同名专辑、同名歌曲按艺人区分；重复播放分别计数，不武断去重。
+- 播放时间是现有 scrobbler 推断/记录的时间，不保证是播放器的原始精确时间；既有算法可能漏记。
+- 不提供无法从账本可靠推导的终身新发现率、全球收听指纹或真实收听分钟数。
+- 独立归档已实现：`archive/worker.mjs` 每 10 分钟读取原账本，按月增量合并到私有 KV，不设置 TTL、不主动删除历史，不修改源存储。HTTP 一律返回 404，workers.dev 和预览地址禁用。网页发布与归档分离，网页目前仍为手动同步发布。
+
+Last.fm 于 2026-12-01 起要求读取 API 的 key 持有人订阅 Pro；现有 key 的 scrobble 写入仍可免费使用。本项目不依赖 Last.fm API，也不将 Last.fm 的网页快照作为生产数据。
+
+## 独立长期归档
+
+本机部署：先在 aScrobble 登录 Cloudflare，然后运行 `CF_KV_NAMESPACE=<源命名空间> node scripts/deploy-archive.mjs`。脚本复用或新建 `listening-room-archive` KV、先归档现有记录，再部署同名独立 Worker 和每十分钟的 Cron。部署配置保存在 `.private/archive.json`，不进入仓库。不要同时部署多个归档写入者。
+
+按月份保存 `plays:YYYY-MM`，`manifest:v1` 记录总数、各月计数、覆盖时间及最近同步。重复同步幂等；源记录被滚动清除不删除档案；重复时间戳使用 occurrence index 保留重复次数。Cloudflare KV 为最终一致性存储，同步和可见性可能延迟。单个写入者每十分钟运行，避免并发手动归档。
+
+没有逻辑条数上限，但仍受 Cloudflare 配额及账户可用性约束；不是无限容量承诺。如果归档任务停机太久、期间新增超过源账本保留量，仍可能丢记录。此前丢失的数据需从其他备份补齐。
+
+每条记录保留 `timestamp_iso`，按台北时间月份分区仅用于控制单次读写大小，不丢弃日/小时明细。周、月、年报均由同一份逐条记录按日期范围聚合。起始年份标记为部分年份；年图表按月展示，但底层仍保留每天/每小时统计。
