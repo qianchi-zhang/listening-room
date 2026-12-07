@@ -493,14 +493,6 @@ try {
   if (!responses[0].ok) throw Error("report unavailable");
   data = await responses[0].json();
   if (responses[1].ok) portraits = await responses[1].json();
-  const format = (s) =>
-    new Date(s).toLocaleString("zh-CN", {
-      timeZone: "Asia/Taipei",
-      hour12: false,
-    });
-  $("#coverage").textContent =
-    `独立档案已保存 ${data.retained.toLocaleString()} 条记录，覆盖 ${format(data.earliest)} 至 ${format(data.latest)}。初始档案来自最近 1,000 条滚动账本；开始归档前丢失的记录尚未补齐，此后按月永久追加。`;
-  $("#updated").textContent = "快照更新于 " + format(data.generatedAt);
   const years = [
     ...new Set((data.calendar || []).map((d) => d.date.slice(0, 4))),
   ]
