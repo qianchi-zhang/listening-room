@@ -64,5 +64,11 @@ test("discovery is archive first-seen; metadata counts each repeat and daily uni
   assert.equal(r.daily[0].counts.tracks, 2);
   assert.equal(r.metadataCount, 2);
   assert.equal(r.durationMs, 360000);
-  assert.deepEqual(r.decades, [{ decade: 1990, count: 2 }]);
+  assert.deepEqual(r.decades, [
+    {
+      decade: 1990,
+      count: 2,
+      topAlbum: { name: "Y", artist: "A", count: 2, appleId: "2" },
+    },
+  ]);
 });

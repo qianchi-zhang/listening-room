@@ -1,3 +1,4 @@
+import { matchAppleTrack, appleMetadata } from "./apple-metadata.mjs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import { aggregate, dateKey, midnight, DAY, buildReports } from "./report.mjs";
@@ -60,6 +61,42 @@ if (!process.env.SKIP_ARTWORK)
     }
     await new Promise((r) => setTimeout(r, 3100));
   }
+// Library IDs (i.…), and catalog IDs missing from this storefront, need a verified name lookup.
+if (!process.env.SKIP_ARTWORK) {
+  const unresolved = new Map(
+    rows
+      .filter((r) => !metadata[r.catalog_id || r.track_id]?.url)
+      .map((r) => [r.catalog_id || r.track_id, r]),
+  );
+  for (const [id, row] of unresolved) {
+    if (!id || !row.artist || !row.track) continue;
+    for (const country of ["cn", "tw"]) {
+      try {
+        const query = new URLSearchParams({
+          term: `${row.artist} ${row.track}`,
+          country,
+          entity: "song",
+          limit: "50",
+        });
+        const response = await fetch(
+          `https://itunes.apple.com/search?${query}`,
+          { signal: AbortSignal.timeout(12000) },
+        );
+        if (!response.ok) continue;
+        const item = matchAppleTrack(
+          row,
+          (await response.json()).results || [],
+        );
+        if (item) {
+          metadata[id] = appleMetadata(item);
+          break;
+        }
+      } catch {}
+      await new Promise((r) => setTimeout(r, 3100));
+    }
+    await new Promise((r) => setTimeout(r, 3100));
+  }
+}
 await fs.writeFile(metadataPath, JSON.stringify(metadata));
 const reports = buildReports(rows, Date.now(), metadata);
 const artwork = {};

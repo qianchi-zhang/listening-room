@@ -44,6 +44,16 @@ export function refreshTooltips(root = document) {
   }
 }
 function place(x, y) {
+  if (active?.matches(".bar, .sparkline i")) {
+    const r = active.getBoundingClientRect();
+    x = r.x + r.width / 2;
+    y = r.top;
+  }
+  if (active?.closest(".tags-chart")) {
+    tip.style.left = `${Math.max(8, Math.min(x + 12, innerWidth - tip.offsetWidth - 8))}px`;
+    tip.style.top = `${Math.max(8, Math.min(y - tip.offsetHeight / 2, innerHeight - tip.offsetHeight - 8))}px`;
+    return;
+  }
   const width = tip.offsetWidth,
     height = tip.offsetHeight;
   tip.style.left = `${Math.max(8, Math.min(x - width / 2, innerWidth - width - 8))}px`;
@@ -51,7 +61,7 @@ function place(x, y) {
   tip.style.top = `${Math.max(8, Math.min(top >= 8 ? top : y + 20, innerHeight - height - 8))}px`;
 }
 function show(target, x, y) {
-  hideTooltip();
+  if (active !== target) hideTooltip();
   active = target;
   target.classList.add("tooltip-active");
   target.setAttribute(
@@ -59,6 +69,13 @@ function show(target, x, y) {
     [target.getAttribute("aria-describedby"), tip.id].filter(Boolean).join(" "),
   );
   tip.textContent = target.dataset.tooltip.replaceAll("；", "\n");
+  if (target.matches(".bar")) {
+    const lines = target.dataset.tooltip.split("；");
+    tip.replaceChildren(document.createTextNode(lines[0]));
+    const count = document.createElement("strong");
+    count.textContent = lines[1] || "";
+    tip.append(count);
+  }
   tip.classList.toggle("chart-tooltip--pink", !!target.closest(".hero"));
   tip.hidden = false;
   place(x, y);
@@ -87,7 +104,7 @@ document.addEventListener("pointerout", (e) => {
 });
 document.addEventListener("focusin", (e) => {
   const target = e.target.closest?.("[data-tooltip]");
-  if (target) {
+  if (target && target.matches(":focus-visible")) {
     keyboardActive = true;
     const r = target.getBoundingClientRect();
     show(target, r.x + r.width / 2, r.y);
@@ -97,7 +114,10 @@ document.addEventListener("focusout", () => {
   keyboardActive = false;
   hideTooltip();
 });
-document.addEventListener("pointerdown", hideTooltip);
+document.addEventListener("pointerdown", () => {
+  keyboardActive = false;
+  hideTooltip();
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") hideTooltip();
 });

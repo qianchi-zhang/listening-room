@@ -25,6 +25,7 @@ const palette = [
   "#8a4bd2",
   "#398d84",
 ];
+let selectedDecade;
 let data,
   portraits = {},
   current,
@@ -104,10 +105,12 @@ function renderBars() {
     ...prev.map((d) => d.count),
   );
   $("#daily").className = "daily " + r.type;
+  const bar = (d, previous = false) =>
+    `<div class="bar${previous ? " prev" : ""}" tabindex="0" title="${d.date}；${d.count} 次记录" style="height:${(d.count / max) * 100}%"></div>`;
   $("#daily").innerHTML = days
     .map(
       (d, i) =>
-        `<div class="day" tabindex="0" title="${d.date}：${d.count} 次${prev.length ? "；上一期对应日 " + (prev[i]?.count || 0) + " 次" : ""}"><div class="bars">${prev.length ? `<div class="bar prev" style="height:${((prev[i]?.count || 0) / max) * 100}%"></div>` : ""}<div class="bar" style="height:${(d.count / max) * 100}%"></div></div><span>${r.type === "week" ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d.date + "T12:00:00Z").getUTCDay()] : r.type === "year" ? Number(d.date.slice(-2)) + "月" : Number(d.date.slice(-2))}</span></div>`,
+        `<div class="day"><div class="bars">${prev[i] ? bar(prev[i], true) : ""}${bar(d)}</div><span>${r.type === "week" ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d.date + "T12:00:00Z").getUTCDay()] : r.type === "year" ? Number(d.date.slice(-2)) + "月" : Number(d.date.slice(-2))}</span></div>`,
     )
     .join("");
   $("#legend-prev").hidden = !prev.length;
@@ -142,7 +145,7 @@ function renderRatio() {
           width = [24.4375, 21.25, 25.5][i],
           color = [colors.tracks, "#61d4b6", colors.artists][i],
           c = 2 * Math.PI * radius;
-        return `<circle cx="130" cy="130" r="${radius}" fill="none" stroke="#1a1b1e" stroke-width="${width}"/>${r.counts[k] ? `<circle cx="130" cy="130" r="${radius}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, r.counts[k] / Math.max(1, r.total))} ${c}" transform="rotate(-90 130 130)"><title>${labels[k]} ${r.counts[k]} / ${r.total} 次播放</title></circle>` : ""}<image href="./assets/icons/${["track", "album", "artist"][i]}.svg" x="124" y="${124 - radius}" width="12" height="12" aria-hidden="true" pointer-events="none"/>`;
+        return `<circle cx="130" cy="130" r="${radius}" fill="none" stroke="#1a1b1e" stroke-width="${width}"/>${r.counts[k] ? `<circle cx="130" cy="130" r="${radius}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, r.counts[k] / Math.max(1, r.total))} ${c}" transform="rotate(-90 130 130)"></circle>` : ""}<image href="./assets/icons/${["track", "album", "artist"][i]}.svg" x="124" y="${124 - radius}" width="12" height="12" aria-hidden="true" pointer-events="none"/>`;
       })
       .join(
         "",
@@ -235,7 +238,7 @@ function renderTags() {
       .map((n, j) => {
         const top = bounds.map((b, i) => [x(i), b[j][0]]),
           bottom = bounds.map((b, i) => [x(i), b[j][1]]).reverse();
-        return `<path d="${line([...top, ...bottom])} Z" fill="${palette[j]}" stroke="#0006"><title>${esc(n)}：${periods.map((p, i) => p.start + " " + columns[i][j] + "次").join("；")}</title></path>`;
+        return `<path d="${line([...top, ...bottom])} Z" fill="${palette[j]}" stroke="#0006"><title>${esc(n)}</title></path>`;
       })
       .join(
         "",
@@ -245,17 +248,46 @@ function renderDecades() {
   const r = current,
     ds = r.decades || [],
     max = Math.max(1, ...ds.map((d) => d.count));
+  if (!ds.some((d) => d.decade === selectedDecade))
+    selectedDecade = [...ds].sort((a, b) => b.count - a.count)[0]?.decade;
   $("#decades").innerHTML = `<div class="decade-list">${[
     1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020,
   ]
     .map((d) => {
       const n = ds.find((x) => x.decade === d)?.count || 0;
-      return `<div class="decade" title="${d === 1950 ? "1960 年以前" : d + " 年代"}：${n} 次播放"><span>${d === 1950 ? "1960 年以前" : d + " 年代"}</span><div><i style="width:${(n / max) * 90}%"><b>${n}</b></i></div></div>`;
+      const label = d === 1950 ? "1960 年以前" : d + " 年代";
+      return `<button class="decade" data-decade="${d}" aria-pressed="${selectedDecade === d}" aria-label="${label}：${n} 次播放" ${n ? "" : "disabled"}><span>${label}</span><span class="decade-track"><i style="width:${(n / max) * 83.33}%"></i></span></button>`;
     })
     .join(
       "",
-    )}</div><p class="note">按 Apple 发行日期；已匹配 ${ds.reduce((s, d) => s + d.count, 0)}/${r.total} 条。再版可能归入较新的年代。</p>`;
+    )}</div><div id="decade-best" aria-live="polite"></div><p class="note">按 Apple 发行日期；已匹配 ${ds.reduce((s, d) => s + d.count, 0)}/${r.total} 条。再版可能归入较新的年代。</p>`;
+  renderDecadeBest();
 }
+function renderDecadeBest() {
+  const decade = current.decades?.find((d) => d.decade === selectedDecade),
+    item = decade?.topAlbum;
+  $("#decade-best").innerHTML = item
+    ? `<button class="decade-album">${image(item, "albums")}<span><small>最佳专辑 · ${selectedDecade === 1950 ? "1960 年以前" : selectedDecade + " 年代"}</small><strong>${esc(item.artist)} 的 ${esc(item.name)}</strong></span></button>`
+    : '<p class="note">暂无可匹配的最佳专辑</p>';
+  wireImages();
+}
+$("#decades").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-decade]");
+  if (b) {
+    selectedDecade = Number(b.dataset.decade);
+    $("#decades")
+      .querySelectorAll("[data-decade]")
+      .forEach((el) => el.setAttribute("aria-pressed", String(el === b)));
+    renderDecadeBest();
+  }
+  if (e.target.closest(".decade-album")) {
+    showItem(
+      "albums",
+      current.decades.find((d) => d.decade === selectedDecade)?.topAlbum,
+      `最佳专辑 · ${selectedDecade === 1950 ? "1960 年以前" : selectedDecade + " 年代"}`,
+    );
+  }
+});
 function renderClock() {
   const hours = current.hours,
     max = Math.max(1, ...hours),
@@ -316,10 +348,10 @@ function openDialog(content) {
   $("#detail-dialog").showModal();
   wireImages();
 }
-function showItem(kind, item) {
+function showItem(kind, item, badge = labels[kind]) {
   if (!item) return;
   openDialog(
-    `<div class="dialog-image">${image(item, kind, "eager")}</div><div class="dialog-body" style="--accent:${colors[kind]}"><span class="badge">${labels[kind]}</span><h2 id="dialog-title">${esc(item.name)}</h2>${item.artist ? `<p>${esc(item.artist)}</p>` : ""}<p class="dialog-stat">${item.count}<small>次音乐记录</small></p><p class="note">${current.start} — ${current.end}</p><a href="${musicLink(item, kind)}" target="_blank" rel="noreferrer">查看${labels[kind]}页面 →</a><a href="https://www.last.fm/zh/user/Qian03/library/music/${encodeURIComponent(kind === "artists" ? item.name : item.artist)}" target="_blank" rel="noreferrer">查看 Qian03 音乐库中的艺术家 →</a>${kind !== "artists" && url(data.artwork?.[item.appleId]?.link) ? `<a href="${url(data.artwork[item.appleId].link)}" target="_blank" rel="noreferrer">在 Apple Music 打开 →</a>` : ""}</div>`,
+    `<div class="dialog-image">${image(item, kind, "eager")}</div><div class="dialog-body" style="--accent:${colors[kind]}"><span class="badge">${esc(badge)}</span><h2 id="dialog-title">${esc(item.name)}</h2>${item.artist ? `<p>${esc(item.artist)}</p>` : ""}<p class="dialog-stat">${item.count}<small>次音乐记录</small></p><p class="note">${current.start} — ${current.end}</p><a href="${musicLink(item, kind)}" target="_blank" rel="noreferrer">查看${labels[kind]}页面 →</a><a href="https://www.last.fm/zh/user/Qian03/library/music/${encodeURIComponent(kind === "artists" ? item.name : item.artist)}" target="_blank" rel="noreferrer">查看 Qian03 音乐库中的艺术家 →</a>${kind !== "artists" && url(data.artwork?.[item.appleId]?.link) ? `<a href="${url(data.artwork[item.appleId].link)}" target="_blank" rel="noreferrer">在 Apple Music 打开 →</a>` : ""}</div>`,
   );
 }
 function showCompare() {
@@ -334,6 +366,7 @@ function showCompare() {
   });
 }
 function render() {
+  selectedDecade = undefined;
   const r = current;
   $("#range").textContent = `${dateLabel(r.start)} - ${dateLabel(r.end)}`;
   $("#partial").textContent = r.partialCoverage
@@ -454,7 +487,7 @@ window.addEventListener("hashchange", () => {
 });
 try {
   const responses = await Promise.all([
-    fetch("./data/report.json"),
+    fetch("./data/report.json", { cache: "no-cache" }),
     fetch("./data/portraits.json"),
   ]);
   if (!responses[0].ok) throw Error("report unavailable");

@@ -23,7 +23,8 @@ export function aggregate(rows, start, end, metadata = {}) {
     ]),
   );
   const genres = new Map(),
-    decades = new Map();
+    decades = new Map(),
+    decadeAlbums = new Map();
   let metadataCount = 0,
     durationMs = 0,
     durationCount = 0;
@@ -53,6 +54,21 @@ export function aggregate(rows, start, end, metadata = {}) {
       if (year > 0) {
         const decade = year < 1960 ? 1950 : Math.floor(year / 10) * 10;
         decades.set(decade, (decades.get(decade) || 0) + 1);
+        if (r.album) {
+          const albums = decadeAlbums.get(decade) || new Map();
+          const key = JSON.stringify([r.album, r.artist]);
+          const item = albums.get(key) || {
+            name: r.album,
+            artist: r.artist,
+            count: 0,
+            appleId: r.catalog_id || r.track_id || null,
+          };
+          item.count++;
+          if (!metadata[item.appleId]?.url && meta.url)
+            item.appleId = r.catalog_id || r.track_id;
+          albums.set(key, item);
+          decadeAlbums.set(decade, albums);
+        }
       }
     }
     if (meta?.durationMs > 0) {
@@ -76,6 +92,8 @@ export function aggregate(rows, start, end, metadata = {}) {
         appleId: r.catalog_id || r.track_id || null,
       };
       item.count++;
+      if (!metadata[item.appleId]?.url && meta?.url)
+        item.appleId = r.catalog_id || r.track_id;
       maps[type].set(key, item);
     }
   }
@@ -110,7 +128,14 @@ export function aggregate(rows, start, end, metadata = {}) {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count),
     decades: [...decades]
-      .map(([decade, count]) => ({ decade, count }))
+      .map(([decade, count]) => ({
+        decade,
+        count,
+        topAlbum:
+          [...(decadeAlbums.get(decade)?.values() || [])].sort(
+            (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+          )[0] || null,
+      }))
       .sort((a, b) => a.decade - b.decade),
     metadataCount,
     durationMs,

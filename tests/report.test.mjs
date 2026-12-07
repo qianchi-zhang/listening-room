@@ -44,3 +44,36 @@ test("year report preserves dated plays and explicitly marks incomplete historic
   assert.equal(r.complete, false);
   assert.equal(r.start, "2026-10-15");
 });
+
+test("decade winners count repeats, separate artists, and use available artwork IDs", () => {
+  const rows = [
+    { ...row("2026-12-04T01:00:00Z", "A", "First"), track_id: "missing" },
+    { ...row("2026-12-04T02:00:00Z", "A", "First"), track_id: "found" },
+    { ...row("2026-12-04T03:00:00Z", "A", "Other"), track_id: "other" },
+    { ...row("2026-12-04T04:00:00Z", "New", "First"), track_id: "new" },
+  ];
+  const meta = {
+    missing: { releaseDate: "1991-01-01" },
+    found: { releaseDate: "1991-01-01", url: "art" },
+    other: { releaseDate: "1991-01-01" },
+    new: { releaseDate: "2001-01-01" },
+  };
+  const r = aggregate(
+    rows,
+    midnight("2026-12-04"),
+    midnight("2026-12-05"),
+    meta,
+  );
+  assert.equal(r.decades[0].count, 3);
+  assert.deepEqual(r.decades[0].topAlbum, {
+    name: "A",
+    artist: "First",
+    count: 2,
+    appleId: "found",
+  });
+  assert.equal(r.decades[1].topAlbum.name, "New");
+  assert.equal(
+    r.albums.find((x) => x.artist === "First" && x.name === "A").appleId,
+    "found",
+  );
+});
