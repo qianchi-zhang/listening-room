@@ -23,7 +23,7 @@ npm run sync
 
 同步脚本从本机 aScrobble 的已登录凭据读取独立 Cloudflare KV 长期档案，仅执行读取。归档资源标识保存在被 Git 忽略的 `.private/archive.json`。可通过 `ASCROBBLE_CREDENTIALS` 和 `CF_ARCHIVE_NAMESPACE` 覆盖本地配置。凭据过期时先在 aScrobble 中刷新 Cloudflare 登录。脚本只输出聚合统计和公开音乐元数据，不导出凭据、原始账本、后台地址、账号资源标识或错误日志。
 
-封面按 Apple 曲目 ID 查询 iTunes Lookup，复用已缓存结果，每次最多补充 45 个，间隔 3.1 秒。查询失败时前端使用占位图。艺人使用文字标识，无假冒的艺人照片。封面权利归相应权利人。
+封面及元数据按 Apple 曲目 ID 批量查询 iTunes Lookup，每批最多 40 个，间隔 3.1 秒，并复用缓存；缺失封面再逐条补充（最多 45 个）。查询失败时保留既有结果。艺人照片单独维护于 `public/data/portraits.json`，不把专辑封面当作人像。图片权利归相应权利人。
 
 更新后提交 `public/data/report.json` 并推送 main，GitHub Actions 会测试并部署 `public/`。仓库 Settings → Pages 的 Source 需为 GitHub Actions。当前没有定时云端同步；网页明确显示快照时间，刷新不会读取后台。切勿将 Cloudflare 管理 OAuth、Apple token 或 Last.fm secret 添加到前端。
 
