@@ -113,3 +113,43 @@ test("historical selection stays while current period follows rollover", () => {
   assert.equal(selectedReportId(prev, next, "week", "old"), "old");
   assert.equal(selectedReportId(prev, next, "week", "new"), "newer");
 });
+
+test("durable cache preserves large Unicode reports across chunks and cleans old chunks", async () => {
+  const { durableStore } = await import("../live/store.mjs");
+  const m = new Map();
+  const storage = {
+    async get(k) {
+      return Array.isArray(k)
+        ? new Map(k.filter((x) => m.has(x)).map((x) => [x, m.get(x)]))
+        : m.get(k);
+    },
+    async put(k, v) {
+      if (typeof k === "object") {
+        for (const [key, value] of Object.entries(k)) m.set(key, value);
+      } else m.set(k, v);
+    },
+    async delete(keys) {
+      for (const k of keys) m.delete(k);
+    },
+    async transaction(fn) {
+      return fn(this);
+    },
+  };
+  const cache = durableStore(storage),
+    large = { text: "音乐🎵".repeat(30000) };
+  await cache.put("report", JSON.stringify(large));
+  assert.deepEqual(await cache.get("report"), large);
+  assert.ok(m.size > 2);
+  await cache.put("report", JSON.stringify({ text: "small" }));
+  assert.deepEqual(await cache.get("report"), { text: "small" });
+  assert.equal(m.size, 2);
+});
+
+test("internal refresh route is not publicly reachable", async () => {
+  const worker = (await import("../live/worker.mjs")).default;
+  const response = await worker.fetch(
+    new Request("https://test/internal-refresh", { method: "POST" }),
+    {},
+  );
+  assert.equal(response.status, 404);
+});

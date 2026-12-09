@@ -9,29 +9,11 @@ try {
 } catch {
   live = { worker: "listening-room-reports" };
 }
-if (!live.namespace) {
-  const namespaces = await api("/storage/kv/namespaces?per_page=100");
-  const found =
-    namespaces.find((x) => x.title === "listening-room-reports") ||
-    (await api("/storage/kv/namespaces", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "listening-room-reports" }),
-    }));
-  live.namespace = found.id;
-  await fs.writeFile(".private/live.json", JSON.stringify(live), {
-    mode: 0o600,
-  });
-}
 const env = {
   SOURCE: kv(cfg.sourceNamespace, true),
   ARCHIVE: kv(cfg.archiveNamespace, true),
-  REPORTS: kv(live.namespace),
 };
-const old = (await env.REPORTS.get("metadata:v1")) || {
-  metadata: {},
-  attempts: {},
-};
+const old = { metadata: {}, attempts: {} };
 const metadata = JSON.parse(
   await fs.readFile(".private/apple-metadata.json", "utf8"),
 );
@@ -62,6 +44,7 @@ await fs.writeFile(
 await fs.writeFile("public/data/report.json", JSON.stringify(report));
 const files = [
   "live/bootstrap.mjs",
+  "live/store.mjs",
   "live/worker.mjs",
   "archive/worker.mjs",
   "scripts/report.mjs",
@@ -87,12 +70,20 @@ form.append(
             namespace_id: cfg.archiveNamespace,
           },
           {
-            type: "kv_namespace",
-            name: "REPORTS",
-            namespace_id: live.namespace,
+            type: "durable_object_namespace",
+            name: "REPORT_CACHE",
+            class_name: "ReportCache",
           },
         ],
         observability: { enabled: true },
+        ...(live.durable
+          ? {}
+          : {
+              migrations: {
+                new_tag: "report-cache-v1",
+                new_sqlite_classes: ["ReportCache"],
+              },
+            }),
       }),
     ],
     { type: "application/json" },
@@ -116,6 +107,8 @@ for (const name of files)
     name,
   );
 await api(`/workers/scripts/${live.worker}`, { method: "PUT", body: form });
+live.durable = true;
+await fs.writeFile(".private/live.json", JSON.stringify(live), { mode: 0o600 });
 await api(`/workers/scripts/${live.worker}/subdomain`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },

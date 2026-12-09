@@ -1,3 +1,4 @@
+import { durableStore } from "./store.mjs";
 import bootstrap from "./bootstrap.mjs";
 import { mergeRecords } from "../archive/worker.mjs";
 import {
@@ -179,25 +180,66 @@ export async function respond(request, env) {
     );
   }
 }
+export class ReportCache {
+  constructor(state, env) {
+    this.state = state;
+    this.env = withBootstrap({ ...env, REPORTS: durableStore(state.storage) });
+    this.running = null;
+    this.lastAttempt = 0;
+  }
+  update(now = Date.now()) {
+    if (this.running) return this.running;
+    this.lastAttempt = Date.now();
+    this.running = refresh(this.env, now, { enrich: true })
+      .then(async (report) => {
+        await this.state.storage.put("checkedAt", Date.now());
+        return report;
+      })
+      .finally(() => {
+        this.running = null;
+      });
+    return this.running;
+  }
+  async fetch(request) {
+    if (
+      new URL(request.url).pathname === "/internal-refresh" &&
+      request.method === "POST"
+    ) {
+      const report = await this.update();
+      return Response.json({
+        total: report.retained,
+        generatedAt: report.generatedAt,
+      });
+    }
+    const checked = (await this.state.storage.get("checkedAt")) || 0;
+    if (
+      Date.now() - checked >= 1800000 &&
+      Date.now() - this.lastAttempt >= 60000
+    )
+      this.state.waitUntil(
+        this.update().catch((e) =>
+          console.error("report_refresh_failed", e.message),
+        ),
+      );
+    return respond(request, this.env);
+  }
+}
+function cache(env) {
+  return env.REPORT_CACHE.get(env.REPORT_CACHE.idFromName("reports"));
+}
 export default {
   fetch(request, env) {
-    return respond(request, withBootstrap(env));
+    if (new URL(request.url).pathname !== "/report.json")
+      return new Response("Not found", { status: 404 });
+    return cache(env).fetch(request);
   },
   scheduled(event, env, ctx) {
     ctx.waitUntil(
-      refresh(withBootstrap(env), event.scheduledTime, { enrich: true })
-        .then((r) =>
-          console.log(
-            JSON.stringify({
-              event: "report_ready",
-              total: r.retained,
-              latest: r.latest,
-            }),
-          ),
-        )
-        .catch((e) => {
-          console.error("report_refresh_failed", e.message);
-          throw e;
+      cache(env)
+        .fetch("https://internal/internal-refresh", { method: "POST" })
+        .then(async (r) => {
+          if (!r.ok) throw Error("Report refresh failed");
+          console.log("report_ready", await r.text());
         }),
     );
   },
