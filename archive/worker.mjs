@@ -60,6 +60,8 @@ export async function archive(env, now = new Date()) {
     notes:
       "Starts with retained source buffer; earlier history may be missing.",
   };
+  const oldManifest = JSON.stringify(manifest);
+  let changed = false;
   const groups = new Map();
   for (const raw of ledger.recent_scrobbles) {
     const r = cleanRecord(raw);
@@ -76,7 +78,10 @@ export async function archive(env, now = new Date()) {
     const previous = (await env.ARCHIVE.get(key, "json")) || [];
     const merged = mergeRecords(previous, rows);
     const value = JSON.stringify(merged);
-    if (value !== JSON.stringify(previous)) await env.ARCHIVE.put(key, value);
+    if (value !== JSON.stringify(previous)) {
+      await env.ARCHIVE.put(key, value);
+      changed = true;
+    }
     added += merged.length - previous.length;
     manifest.months[month] = {
       count: merged.length,
@@ -92,6 +97,8 @@ export async function archive(env, now = new Date()) {
     .map((m) => m.last)
     .sort()
     .at(-1);
+  if (!changed && JSON.stringify(manifest) === oldManifest)
+    return { ...manifest, lastAdded: 0 };
   manifest.lastSyncAt = now.toISOString();
   manifest.sourceLastRun = ledger.last_run_iso || null;
   manifest.lastAdded = added;

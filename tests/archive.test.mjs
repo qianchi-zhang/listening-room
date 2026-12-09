@@ -45,3 +45,22 @@ test("empty source cannot erase existing archive", async () => {
   await assert.rejects(archive({ SOURCE: source, ARCHIVE: dest }));
   assert.equal(dest.m.size, 0);
 });
+test("idle archive does not write again, while new plays persist automatically", async () => {
+  const source = kv(),
+    dest = kv();
+  let writes = 0;
+  const put = dest.put;
+  dest.put = async (k, v) => {
+    writes++;
+    return put(k, v);
+  };
+  source.m.set("ledger:v1", JSON.stringify({ recent_scrobbles: [a] }));
+  await archive({ SOURCE: source, ARCHIVE: dest });
+  assert.equal(writes, 2);
+  await archive({ SOURCE: source, ARCHIVE: dest });
+  assert.equal(writes, 2);
+  source.m.set("ledger:v1", JSON.stringify({ recent_scrobbles: [b] }));
+  const result = await archive({ SOURCE: source, ARCHIVE: dest });
+  assert.equal(result.total, 2);
+  assert.equal(writes, 4);
+});

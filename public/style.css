@@ -1565,3 +1565,15 @@ dialog::backdrop {
   font-size: 14px;
   font-weight: 700;
 }
+
+.live-current {
+  color: #fff;
+  text-decoration: underline;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+#coverage-note {
+  text-align: right;
+  font-size: 12px;
+}

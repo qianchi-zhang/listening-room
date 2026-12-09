@@ -1,3 +1,4 @@
+import { createPoller, selectedReportId } from "./live.js?v=half-hour-v1";
 import { refreshTooltips } from "./hover.js";
 import { calendarCells } from "./calendar.js";
 const $ = (s) => document.querySelector(s),
@@ -26,6 +27,9 @@ const palette = [
   "#398d84",
 ];
 let selectedDecade;
+let liveState = "loading",
+  lastChecked = null,
+  pendingLiveReport = null;
 let data,
   portraits = {},
   current,
@@ -378,7 +382,7 @@ function render() {
   $("#delta").textContent = r.comparison
     ? `${delta(r.total, r.comparison.total)} vs. 上${{ week: "周", month: "月", year: "年" }[r.type]}`
     : "从每一次播放，记录你的音乐";
-  $("#coverage-note").textContent = "个人长期档案 · 台北时间";
+  updateLiveStatus();
   renderBars();
   $("#rankings").innerHTML = Object.keys(labels).map(rank).join("");
   renderRatio();
@@ -416,10 +420,7 @@ function setType(next, id) {
         `<option value="${r.id}">${r.type === "year" ? r.year + "年" : r.start + " — " + r.end}${r.complete ? "" : " · 部分"}</option>`,
     )
     .join("");
-  current =
-    visible.find((r) => r.id === id) ||
-    visible.find((r) => r.complete) ||
-    visible[0];
+  current = visible.find((r) => r.id === id) || visible[0];
   if (current) {
     $("#status").textContent = "";
     render();
@@ -493,14 +494,7 @@ try {
   if (!responses[0].ok) throw Error("report unavailable");
   data = await responses[0].json();
   if (responses[1].ok) portraits = await responses[1].json();
-  const years = [
-    ...new Set((data.calendar || []).map((d) => d.date.slice(0, 4))),
-  ]
-    .sort()
-    .reverse();
-  $("#calendar-year").innerHTML = years
-    .map((y) => `<option value="${y}">${y} 年</option>`)
-    .join("");
+  updateCalendarYears();
   const id = location.hash.slice(1);
   setType(
     id.startsWith("year-")
@@ -510,7 +504,93 @@ try {
         : "week",
     id,
   );
+  startLiveUpdates();
 } catch (e) {
   console.error(e);
   $("#status").textContent = "报告加载失败，请刷新重试。";
+}
+
+function updateCalendarYears() {
+  const years = [
+    ...new Set((data.calendar || []).map((d) => d.date.slice(0, 4))),
+  ]
+    .sort()
+    .reverse();
+  $("#calendar-year").innerHTML = years
+    .map((y) => `<option value="${y}">${y} 年</option>`)
+    .join("");
+}
+function updateLiveStatus() {
+  const updated = new Date(data.generatedAt).toLocaleString("zh-CN", {
+    timeZone: "Asia/Taipei",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const state =
+    `数据更新于 ${updated} · 每 30 分钟更新` +
+    (liveState === "offline" ? " · 连接暂不可用，稍后重试" : "");
+  $("#coverage-note").textContent = state;
+  if (current?.complete) {
+    const button = document.createElement("button");
+    button.className = "live-current";
+    button.textContent = `查看本${{ week: "周", month: "月", year: "年" }[type]}`;
+    button.addEventListener("click", () => setType(type));
+    $("#coverage-note").append(" · 当前为历史报告 ", button);
+  }
+}
+function applyLiveReport(next) {
+  if ($("#detail-dialog").open) {
+    pendingLiveReport = next;
+    return;
+  }
+  if (next.generatedAt === data.generatedAt) return;
+  const id = selectedReportId(data, next, type, current?.id);
+  const scrollY = window.scrollY;
+  data = next;
+  updateCalendarYears();
+  setType(type, id);
+  window.scrollTo({ top: scrollY, behavior: "instant" });
+}
+$("#detail-dialog").addEventListener("close", () => {
+  if (pendingLiveReport) {
+    const next = pendingLiveReport;
+    pendingLiveReport = null;
+    applyLiveReport(next);
+  }
+});
+async function startLiveUpdates() {
+  const poller = createPoller({
+    async load() {
+      if (!startLiveUpdates.config) {
+        const response = await fetch("./data/live.json", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw Error("Config unavailable");
+        const config = await response.json();
+        const endpoint = new URL(config.endpoint);
+        if (endpoint.protocol !== "https:") throw Error("Invalid endpoint");
+        startLiveUpdates.config = config;
+      }
+      const response = await fetch(startLiveUpdates.config.endpoint, {
+        cache: "no-store",
+        credentials: "omit",
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw Error("Live report unavailable");
+      return response.json();
+    },
+    onData: applyLiveReport,
+    onState(state) {
+      liveState = state;
+      if (state === "live") lastChecked = new Date();
+      updateLiveStatus();
+    },
+  });
+  document.addEventListener("visibilitychange", () => poller.refresh());
+  window.addEventListener("online", () => poller.refresh());
+  poller.refresh();
 }

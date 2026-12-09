@@ -25,7 +25,7 @@ npm run sync
 
 封面及元数据按 Apple 曲目 ID 批量查询 iTunes Lookup，每批最多 40 个，间隔 3.1 秒，并复用缓存；缺失封面再逐条补充（最多 45 个）。查询失败时保留既有结果。艺人照片单独维护于 `public/data/portraits.json`，不把专辑封面当作人像。图片权利归相应权利人。
 
-更新后提交 `public/data/report.json` 并推送 main，GitHub Actions 会测试并部署 `public/`。仓库 Settings → Pages 的 Source 需为 GitHub Actions。当前没有定时云端同步；网页明确显示快照时间，刷新不会读取后台。切勿将 Cloudflare 管理 OAuth、Apple token 或 Last.fm secret 添加到前端。
+更新后提交 `public/data/report.json` 并推送 main，GitHub Actions 会测试并部署 `public/`。仓库 Settings → Pages 的 Source 需为 GitHub Actions。云端报告每 30 分钟自动检查更新；网页打开时及每 30 分钟读取最新报告，连接失败保留已有内容。报告未变化时不重写快照。切勿将 Cloudflare 管理 OAuth、Apple token 或 Last.fm secret 添加到前端。
 
 ## 统计口径与限制
 
@@ -35,7 +35,7 @@ npm run sync
 - 同名专辑、同名歌曲按艺人区分；重复播放分别计数，不武断去重。
 - 播放时间是现有 scrobbler 推断/记录的时间，不保证是播放器的原始精确时间；既有算法可能漏记。
 - 不提供无法从账本可靠推导的终身新发现率、全球收听指纹或真实收听分钟数。
-- 独立归档已实现：`archive/worker.mjs` 每 10 分钟读取原账本，按月增量合并到私有 KV，不设置 TTL、不主动删除历史，不修改源存储。HTTP 一律返回 404，workers.dev 和预览地址禁用。网页发布与归档分离，网页目前仍为手动同步发布。
+- 独立归档已实现：`archive/worker.mjs` 每 10 分钟读取原账本，按月增量合并到私有 KV，不设置 TTL、不主动删除历史，不修改源存储。HTTP 一律返回 404，workers.dev 和预览地址禁用。网页发布与归档分离，动态报告无需重新部署 GitHub Pages。归档无变化时不重写索引。
 
 Last.fm 于 2026-12-01 起要求读取 API 的 key 持有人订阅 Pro；现有 key 的 scrobble 写入仍可免费使用。本项目不依赖 Last.fm API，也不将 Last.fm 的网页快照作为生产数据。
 
@@ -56,3 +56,9 @@ Last.fm 于 2026-12-01 起要求读取 API 的 key 持有人订阅 Pro；现有 
 `public/data/portraits.json` 独立保存经核对的艺人照片映射，不使用专辑封面冒充人像。当前为Last.fm公开页面照片URL，未使用Last.fm API；新增艺人可继续补映射，亦可改用经核对的Apple Music艺人照片。图片权利归原权利人。
 
 同步时批量获取Apple曲目元数据并在 `.private/apple-metadata.json` 缓存，用于分类、年代与完整歌曲时长估算；缺失项不推测。公开JSON只包含报告和日聚合，不包含原始播放流水或凭据。初始归档之前的历史不能自动恢复。
+
+## 自动报告服务
+
+`node scripts/deploy-live.mjs` 部署报告 Worker，Cron 为 `*/30 * * * *`。网页打开时、返回前台时和每 30 分钟读取最新报告。仅公开聚合报告；原始账本与授权凭据保持私有。初始快照和元数据随部署嵌入，后续由 Worker KV binding 保存更新。
+
+主采集器自动保存录入、待提交和已提交状态；长期归档每 10 分钟增量保留播放记录。报告合并最新源账本，未归档的新歌也可计入。源账本滚动保留 1,000 条，长期归档不设条数上限，但受平台配额限制。
