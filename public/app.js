@@ -1,3 +1,4 @@
+const historical = document.body.dataset.report === 'history';
 import { createPoller, selectedReportId } from "./live.js?v=half-hour-v1";
 import { refreshTooltips } from "./hover.js";
 import { calendarCells } from "./calendar.js";
@@ -88,7 +89,7 @@ function wireImages() {
   });
 }
 function chartDays(r) {
-  if (r.type !== "year") return r.daily;
+  if (r.type !== "year" && r.type !== "all") return r.daily;
   const m = new Map();
   for (const d of r.daily) {
     const k = d.date.slice(0, 7);
@@ -108,13 +109,13 @@ function renderBars() {
     ...days.map((d) => d.count),
     ...prev.map((d) => d.count),
   );
-  $("#daily").className = "daily " + r.type;
+  $("#daily").className = "daily " + (historical ? "history-months" : r.type);
   const bar = (d, previous = false) =>
     `<div class="bar${previous ? " prev" : ""}" tabindex="0" title="${d.date}；${d.count} 次记录" style="height:${(d.count / max) * 100}%"></div>`;
   $("#daily").innerHTML = days
     .map(
       (d, i) =>
-        `<div class="day"><div class="bars">${prev[i] ? bar(prev[i], true) : ""}${bar(d)}</div><span>${r.type === "week" ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d.date + "T12:00:00Z").getUTCDay()] : r.type === "year" ? Number(d.date.slice(-2)) + "月" : Number(d.date.slice(-2))}</span></div>`,
+        `<div class="day"><div class="bars">${prev[i] ? bar(prev[i], true) : ""}${bar(d)}</div><span>${r.type === "week" ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d.date + "T12:00:00Z").getUTCDay()] : r.type === "all" ? d.date.slice(2).replace("-", "/") : r.type === "year" ? Number(d.date.slice(-2)) + "月" : Number(d.date.slice(-2))}</span></div>`,
     )
     .join("");
   $("#legend-prev").hidden = !prev.length;
@@ -194,7 +195,7 @@ function renderFingerprint() {
 }
 function renderTags() {
   const r = current,
-    periods = data.reports
+    periods = historical ? data.genrePeriods : data.reports
       .filter((x) => x.type === r.type && x.start <= r.start)
       .slice(0, 6)
       .reverse(),
@@ -246,7 +247,7 @@ function renderTags() {
       })
       .join(
         "",
-      )}${bandLabels}${periods.map((p, i) => `<text x="${periods.length === 1 ? 550 : x(i)}" y="265" font-size="12" text-anchor="middle">${p.end.slice(5)}</text>`).join("")}</svg><div class="tag-legend">${names.map((n, i) => `<span><i style="background:${palette[i]}"></i>${esc(n)}</span>`).join("")}</div><p class="note">Apple 曲目分类，非 Last.fm 社区标签。本期已匹配 ${r.metadataCount || 0}/${r.total} 条播放。</p>`;
+      )}${bandLabels}${periods.map((p, i) => `<text x="${periods.length === 1 ? 550 : x(i)}" y="265" font-size="12" text-anchor="middle">${historical ? p.start.slice(0,4) : p.end.slice(5)}</text>`).join("")}</svg><div class="tag-legend">${names.map((n, i) => `<span><i style="background:${palette[i]}"></i>${esc(n)}</span>`).join("")}</div><p class="note">Apple 曲目分类，非 Last.fm 社区标签。本期已匹配 ${r.metadataCount || 0}/${r.total} 条播放。</p>`;
 }
 function renderDecades() {
   const r = current,
@@ -330,7 +331,7 @@ function renderCalendar() {
   $("#heatmap").innerHTML =
     `<div class="heatmap"><span></span>${Array.from({ length: 31 }, (_, i) => `<span class="day-label">${i + 1}</span>`).join("")}${cells.map((month, m) => `<span class="month-label">${m + 1}月</span>${month.map((c) => (!c.valid ? "<span></span>" : `<button class="heat-cell ${c.level} ${c.selected ? "" : "outside-period"}" data-date="${c.date}" aria-label="${c.date}：${c.known ? c.count + " 次播放" : "未覆盖"}${c.date === start ? "（首日不完整）" : ""}" title="${c.date} · ${c.known ? c.count + " 次播放" : "未覆盖"}" ${c.known ? "" : "disabled"}></button>`)).join("")}`).join("")}</div>`;
   $("#calendar-caption").textContent =
-    `${year} 年 · 本期日期高亮 · 白色为全年最高 · 首个归档日 ${start} 可能不完整`;
+    historical ? `${year} 年 · 未收录日期为未覆盖 · ${current.uncertainDatePlays} 次日期不确定的播放仅计入总榜` : `${year} 年 · 本期日期高亮 · 白色为全年最高 · 首个归档日 ${start} 可能不完整`;
   $("#calendar-year").value = String(year);
   $("#day-detail").textContent = "点击日期，查看当天的播放次数。";
   refreshTooltips();
@@ -391,7 +392,7 @@ function render() {
   renderDecades();
   renderClock();
   renderFacts();
-  calendarYear = String(r.year || r.start.slice(0, 4));
+  calendarYear = String(r.year || (historical ? r.end : r.start).slice(0, 4));
   renderCalendar();
   $("#community-total").textContent = r.total;
   const first = r.tracks[0];
@@ -401,9 +402,19 @@ function render() {
   $("#prev").disabled = visible.indexOf(r) >= visible.length - 1;
   $("#next").disabled = visible.indexOf(r) === 0;
   $("#period").value = r.id;
-  document.title = `Qian03 的音乐${{ week: "一周", month: "一月", year: "一年" }[r.type]} · ${r.start}`;
+  document.title = historical ? "Qian03 · 历史收听报告" : `Qian03 的音乐${{ week: "一周", month: "一月", year: "一年" }[r.type]} · ${r.start}`;
   $("#report").hidden = false;
   history.replaceState(null, "", "#" + r.id);
+  if (historical) {
+    $("#partial").textContent = "已收录的全部历史";
+    $("#delta").textContent = "从第一首到现在 · 历史收听报告";
+    $("#profile-track small").textContent = "历史最佳单曲";
+    $(".rank.albums h2").textContent = "专辑与其他发行";
+    $(".legend span").textContent = "每月播放次数 · 日期可定位";
+    $("#calendar-caption").textContent = `${calendarYear} 年 · 未收录日期显示为未覆盖；${r.uncertainDatePlays} 次跨日期记录仅计入总榜`;
+    $("#clock").insertAdjacentHTML('beforeend', `<p class="note">时间可确定的 ${r.clockCount}/${r.total} 次播放；未将候选小时平均分配。</p>`);
+    $("#facts .fact:nth-child(2) > small:last-child").textContent = "按整个历史日期跨度估算";
+  }
   wireImages();
 }
 function setType(next, id) {
@@ -488,7 +499,7 @@ window.addEventListener("hashchange", () => {
 });
 try {
   const responses = await Promise.all([
-    fetch("./data/report.json", { cache: "no-cache" }),
+    fetch(historical ? "./data/history-report.json" : "./data/report.json", { cache: "no-cache" }),
     fetch("./data/portraits.json"),
   ]);
   if (!responses[0].ok) throw Error("report unavailable");
@@ -497,14 +508,14 @@ try {
   updateCalendarYears();
   const id = location.hash.slice(1);
   setType(
-    id.startsWith("year-")
+    historical ? "all" : id.startsWith("year-")
       ? "year"
       : id.startsWith("month-")
         ? "month"
         : "week",
     id,
   );
-  startLiveUpdates();
+  if (!historical) startLiveUpdates();
 } catch (e) {
   console.error(e);
   $("#status").textContent = "报告加载失败，请刷新重试。";
@@ -521,6 +532,10 @@ function updateCalendarYears() {
     .join("");
 }
 function updateLiveStatus() {
+  if (historical) {
+    $("#coverage-note").textContent = `历史快照 · ${data.latest.slice(0,10)} · 专辑榜包含单曲、EP、现场等发行`;
+    return;
+  }
   const updated = new Date(data.generatedAt).toLocaleString("zh-CN", {
     timeZone: "Asia/Taipei",
     month: "2-digit",

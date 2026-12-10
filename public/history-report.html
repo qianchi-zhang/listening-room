@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="Qian03 的听歌周报、月报、年报与播放日历。"
+    />
+    <title>Qian03 · 历史收听报告</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css?v=half-hour-v1" />
+    <link rel="stylesheet" href="./history.css?v=history-v1" />
+    <link rel="stylesheet" href="./history-report.css?v=1" />
+    <script type="module" src="./app.js?v=history-report-v1"></script>
+  </head>
+  <body id="top" data-report="history">
+    <main>
+      <section class="profile wrap">
+        <div class="identity">
+          <img
+            class="avatar"
+            src="https://lastfm-img.freetls.fastly.net/i/u/avatar170s/c841753a6917ae492b651af82419ed67.png"
+            alt="Qian03 的头像"
+          />
+          <h1>Qian03</h1>
+        </div>
+        <div id="profile-track" class="profile-track"></div>
+      </section>
+      <nav class="report-tabs wrap" aria-label="报告类型"><a class="history-entry" href="./">周期报告</a><button data-type="all" aria-pressed="true">历史报告</button><a class="history-entry" href="./history.html">历史总榜</a></nav>
+      <section class="date-strip">
+        <div class="wrap date-inner">
+          <div>
+            <strong id="range">正在加载报告…</strong><span id="partial"></span>
+          </div>
+          <div class="picker">
+            <button id="prev" aria-label="上一期">‹</button
+            ><select id="period" aria-label="选择报告日期"></select
+            ><button id="next" aria-label="下一期">›</button>
+          </div>
+        </div>
+      </section>
+      <div id="status" role="status" class="wrap"></div>
+      <div id="report" hidden>
+        <section class="hero">
+          <div class="wrap hero-inner">
+            <div class="headline">
+              <p id="delta"></p>
+              <h2>
+                <span class="mobile-label">音乐记录</span
+                ><span id="total"></span
+                ><span class="desktop-label"> 次音乐记录</span>
+              </h2>
+            </div>
+            <div class="chart-wrap">
+              <div class="legend">
+                <span>本期</span><span id="legend-prev">上一期</span>
+              </div>
+              <div id="daily" class="daily"></div>
+            </div>
+          </div>
+        </section>
+        <div class="wrap compare-row">
+          <button id="compare-open" class="outline">⇄ &nbsp; 对比</button
+          ><span id="coverage-note"></span>
+        </div>
+        <section
+          id="rankings"
+          class="wrap rankings"
+          aria-label="音乐排行榜"
+        ></section>
+        <section id="charts" class="wrap charts">
+          <h2 class="section-heading">榜单</h2>
+          <div class="two-col">
+            <article class="chart-panel ratio-panel">
+              <h3>音乐比例</h3>
+              <div id="ratio" class="ratio-content"></div>
+            </article>
+            <article class="chart-panel fingerprint-panel">
+              <h3>
+                收听指纹
+                <button
+                  class="info"
+                  data-help="fingerprint"
+                  aria-label="收听指纹计算说明"
+                >
+                  ?
+                </button>
+              </h3>
+              <div id="fingerprint"></div>
+            </article>
+          </div>
+          <article class="chart-panel tags-panel">
+            <h3>最热分类 <span class="subtle">Apple Music</span></h3>
+            <div id="tags"></div>
+          </article>
+          <div class="two-col">
+            <article class="chart-panel decades-panel">
+              <h3>音乐十年</h3>
+              <div id="decades"></div>
+            </article>
+            <article class="chart-panel clock-panel">
+              <h3>收听时钟</h3>
+              <div id="clock" class="clock-content"></div>
+            </article>
+          </div>
+          <h2 class="section-heading">快速事实</h2>
+          <div id="facts" class="facts-grid"></div>
+          <section id="calendar" class="calendar-section">
+            <h2 class="section-heading">播放日历</h2>
+            <div class="calendar-header">
+              <h3>每天的音乐记录</h3>
+              <select id="calendar-year" aria-label="日历年份"></select>
+            </div>
+            <div id="heatmap" class="heatmap-scroll"></div>
+            <div class="calendar-bottom">
+              <p id="calendar-caption"></p>
+              <div class="heat-legend">
+                少 <i class="level-0"></i><i class="level-1"></i
+                ><i class="level-2"></i><i class="level-3"></i
+                ><i class="level-4"></i><i class="level-5"></i> 多
+                <i class="unknown"></i> 未覆盖
+              </div>
+            </div>
+            <div id="day-detail" class="day-detail" aria-live="polite">
+              点击日期，查看当天的播放次数。
+            </div>
+          </section>
+          <h2 class="section-heading">社区</h2>
+          <div class="community">
+            <h3>音乐记录排行榜</h3>
+            <div class="community-content">
+              <div>
+                <img
+                  class="avatar"
+                  src="https://lastfm-img.freetls.fastly.net/i/u/avatar170s/c841753a6917ae492b651af82419ed67.png"
+                  alt="Qian03"
+                />
+                <p>Qian03</p>
+                <strong id="community-total"></strong>
+                <p>次音乐记录</p>
+              </div>
+              <div>
+                <h4>音乐，也连接彼此。</h4>
+                <p>这份档案只包含你的播放记录，暂时没有好友排行榜数据。</p>
+                <a
+                  href="https://www.last.fm/zh/user/Qian03/listening-report/week"
+                  target="_blank"
+                  rel="noreferrer"
+                  >在 Last.fm 查看社区报告 →</a
+                >
+              </div>
+            </div>
+          </div>
+          <a class="back-top" href="#top">↑<span>返回顶部</span></a>
+        </section>
+      </div>
+    </main>
+    <footer class="wrap">
+      listening.fm · Qian03 <span>个人音乐档案 / 非 Last.fm 官方网站</span>
+    </footer>
+    <dialog id="detail-dialog" aria-labelledby="dialog-title">
+      <button class="dialog-close" aria-label="关闭弹窗">×</button>
+      <div id="dialog-content"></div>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+/* Share the established period report components and interaction styles. */
+[data-report="history"] .picker,[data-report="history"] #compare-open,[data-report="history"] .discovery-heading,[data-report="history"] .discovery-item,[data-report="history"] .sparkline,[data-report="history"] .rank-summary>small{display:none}
+[data-report="history"] .daily.history-months{gap:3px}
+[data-report="history"] .history-months .day{min-width:0;flex:1}
+[data-report="history"] .history-months .day>span{font-size:9px;white-space:nowrap}
+[data-report="history"] .history-months .day:not(:nth-child(6n+1))>span{visibility:hidden}
+[data-report="history"] .rankings{margin-bottom:50px}
+[data-report="history"] .ratio-values small{display:none}
+[data-report="history"] .fingerprint-panel{display:none}
+[data-report="history"] .ratio-panel{grid-column:1/-1}
+[data-report="history"] .clock-content{flex-wrap:wrap}
+[data-report="history"] .clock-content>.note{flex-basis:100%}
+[data-report="history"] .community{display:none}
+[data-report="history"] #calendar+.section-heading{display:none}
+@media(max-width:600px){[data-report="history"] .history-months .day:not(:nth-child(12n+1))>span{visibility:hidden}}
+[data-report="history"] main{overflow-x:clip}

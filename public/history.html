@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000000">
+<title>Qian03 · 历史总榜</title><meta name="description" content="Qian03 的历史收听总榜：艺人、专辑与歌曲。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css?v=half-hour-v1"><link rel="stylesheet" href="./history.css?v=history-v1">
+<script type="module" src="./history.js?v=history-v1"></script>
+</head>
+<body class="history-page">
+<header class="profile wrap"><div class="identity"><img class="avatar" src="https://lastfm-img.freetls.fastly.net/i/u/avatar170s/c841753a6917ae492b651af82419ed67.png" alt=""><h1>Qian03</h1></div><a class="back-report" href="./">← 收听报告</a></header>
+<nav class="history-nav wrap" aria-label="页面导航"><a href="./">收听报告</a><a href="./history-report.html">历史报告</a><a href="./history.html" aria-current="page">历史总榜</a></nav>
+<main>
+<section class="history-intro"><div class="wrap"><p class="eyebrow">ALL-TIME LISTENING</p><div class="history-heading"><h2>一路听来的音乐</h2><p id="coverage">正在整理历史榜单…</p></div><div class="history-stats" id="history-stats"></div></div></section>
+<div id="history-status" class="wrap" role="status">正在加载历史记录…</div>
+<section class="wrap history-content" id="history-content" hidden aria-label="历史收听排行榜">
+<div class="history-controls"><div class="rank-tabs" role="group" aria-label="榜单类型"><button data-type="artists" aria-pressed="true">艺人</button><button data-type="albums" aria-pressed="false">专辑</button><button data-type="tracks" aria-pressed="false">歌曲</button></div><label class="sort-control">排序 <select id="history-sort"><option value="plays">播放次数</option><option value="durationMs">估算收听时长</option></select></label></div>
+<div id="podium" class="history-podium"></div>
+<div class="list-toolbar"><h3 id="list-title">全部艺人</h3><label class="history-search"><span aria-hidden="true">⌕</span><input id="history-search" type="search" placeholder="搜索艺人、专辑或歌曲" aria-label="搜索当前榜单" autocomplete="off"></label></div>
+<p id="result-count" class="rank-caption" aria-live="polite"></p>
+<div id="ranking-list" class="history-list"></div>
+<div class="history-pagination"><button id="page-prev" class="outline">← 上一页</button><span id="page-label" aria-live="polite"></span><button id="page-next" class="outline">下一页 →</button></div>
+<p id="ranking-note" class="rank-caption bottom-note"></p>
+</section>
+</main>
+<footer class="wrap history-footer"><span id="snapshot-date"></span><a href="./">返回收听报告 ↗</a></footer>
+<dialog id="history-detail" aria-labelledby="detail-name"><button id="detail-close" class="detail-close" aria-label="关闭详情">×</button><div id="detail-content"></div></dialog>
+</body></html>

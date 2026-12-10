@@ -5,6 +5,7 @@
   "scripts": {
     "start": "python3 -m http.server 4186 --bind 127.0.0.1 --directory public",
     "test": "node --test",
-    "sync": "node scripts/sync.mjs"
+    "sync": "node scripts/sync.mjs",
+    "build:history": "node scripts/build-history.mjs"
   }
 }
